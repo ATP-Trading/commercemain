@@ -11,7 +11,7 @@ import { CartNotificationProvider } from "@/components/cart/cart-provider";
 import { Navbar } from "@/components/layout/navbar";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import Footer from "@/components/layout/footer";
-import { getCart } from "@/lib/shopify/server";
+import { readLayoutCart } from "@/lib/shopify/server";
 import { Toaster } from "sonner";
 import { Cinzel, DM_Sans, Tajawal } from "next/font/google";
 import { StructuredData } from "@/components/structured-data";
@@ -90,10 +90,12 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   let cart;
+  let cartReadFailed = false;
   try {
-    cart = await getCart();
+    cart = await readLayoutCart();
   } catch (error) {
     console.error("Error fetching cart:", error);
+    cartReadFailed = true;
     cart = undefined;
   }
 
@@ -122,7 +124,7 @@ export default async function LocaleLayout({
       >
         <DirectionProvider direction={isRTL ? 'rtl' : 'ltr'}>
           <NextIntlClientProvider messages={messages}>
-            <CartProvider initialCart={cart}>
+            <CartProvider initialCart={cart} cartReadFailed={cartReadFailed}>
               <ProductContactProvider>
               <CartNotificationProvider>
                   <SkipToContentSimple label={isRTL ? 'انتقل إلى المحتوى الرئيسي' : 'Skip to main content'} />

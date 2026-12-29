@@ -110,7 +110,9 @@ export async function shopifyFetch<T>({
   headers,
   query,
   variables,
+  timeoutMs = 15000,
 }: {
+  timeoutMs?: number
   headers?: HeadersInit
   query: string
   variables?: ExtractVariables<T>
@@ -140,7 +142,7 @@ export async function shopifyFetch<T>({
       // Disable caching to ensure fresh data with @inContext
       cache: 'no-store',
       // Add timeout for better error handling
-      signal: AbortSignal.timeout(15000), // 15 second timeout
+      signal: AbortSignal.timeout(timeoutMs),
     })
 
     if (!result.ok) {
@@ -342,7 +344,18 @@ export async function updateCartBuyerIdentity(
   }
 }
 
-export async function getCart(): Promise<Cart | undefined> {
+// Only retry the read used by the layout. Mutations and checkout retain their own deadlines.
+export async function readLayoutCart() {
+  try {
+    return await getCart(3500)
+  } catch (failure: any) {
+    const error = failure?.error ?? failure
+    if (error?.name !== 'TimeoutError' && !/timeout|timed out/i.test(error?.message ?? '')) throw failure
+    return getCart(4500)
+  }
+}
+
+export async function getCart(timeoutMs = 15000): Promise<Cart | undefined> {
   const cartId = (await cookies()).get('cartId')?.value;
 
   if (!cartId) {
@@ -354,6 +367,7 @@ export async function getCart(): Promise<Cart | undefined> {
 
   const res = await shopifyFetch<ShopifyCartOperation>({
     query: getCartQuery,
+    timeoutMs,
     variables: { cartId, language: (await getLocale()) === "ar" ? "AR" : "EN" }
   });
 
