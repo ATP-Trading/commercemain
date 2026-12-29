@@ -36,6 +36,7 @@ type CartAction =
     };
 
 type CartContextType = {
+  cartReadFailed?: boolean;
   initialCart: Cart | undefined;
 };
 
@@ -216,8 +217,10 @@ function cartReducer(state: Cart | undefined, action: CartAction): Cart {
 export function CartProvider({
   children,
   initialCart,
+  cartReadFailed = false,
 }: {
   children: React.ReactNode;
+  cartReadFailed?: boolean;
   initialCart: Cart | undefined;
 }) {
   const router = useRouter();
@@ -255,7 +258,7 @@ export function CartProvider({
     : undefined;
 
   return (
-    <CartContext.Provider value={{ initialCart: safeInitialCart }}>
+    <CartContext.Provider value={{ initialCart: safeInitialCart, cartReadFailed }}>
       {children}
     </CartContext.Provider>
   );
@@ -434,9 +437,10 @@ export function useCart() {
   return useMemo(
     () => ({
       cart: optimisticCart,
+      cartReadFailed: context.cartReadFailed,
       updateCartItem,
       addCartItem,
     }),
-    [optimisticCart]
+    [optimisticCart, context.cartReadFailed]
   );
 }

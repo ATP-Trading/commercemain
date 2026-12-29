@@ -163,7 +163,7 @@ function isValidCartItem(item: CartItem): boolean {
 
 export function CartPageContent() {
     const whatsAppHref = useWhatsAppHref();
-    const { cart, updateCartItem } = useCart();
+    const { cart, updateCartItem, cartReadFailed } = useCart();
     const { membership, isMember, isLoading: membershipLoading, error: membershipError } = useMembership();
     const { t: tCart } = useTranslations("cart");
     const { t: tProduct } = useTranslations("product");
@@ -181,6 +181,15 @@ export function CartPageContent() {
     const memberEstimate = getCartMemberEstimate(cart);
     const itemDiscount = getCartItemDiscountDisplay(cart);
     const hasDiscount = hasAppliedCartDiscount(cart);
+
+    if (cartReadFailed && !cart) {
+        return <section role="alert" className="mx-auto max-w-lg px-6 py-20 text-center">
+            <p>{locale === 'ar' ? 'تعذّر تحميل السلة. حاول مرة أخرى لعرض منتجاتك.' : 'We couldn’t load your cart. Try again to view your items.'}</p>
+            <button type="button" className="mt-5 rounded-full bg-black px-6 py-3 text-white" onClick={() => window.location.reload()}>
+                {locale === 'ar' ? 'إعادة المحاولة' : 'Try again'}
+            </button>
+        </section>
+    }
 
     if (!cart || validCartItems.length === 0) {
         const BackArrow = isRTL ? ArrowRight : ArrowLeft;

@@ -297,8 +297,8 @@ export function getLocalizedProductTitle(product: any, locale: 'en' | 'ar'): str
   }
   const displayTitles: Record<string, { en: string; ar: string }> = {
     'mores-collagen': {
-      ar: 'MORES COLLAGEN – لبشرة أكثر نضارة ومرونة، مع ١٠٬٠٠٠ ملغ من الكولاجين البحري.',
-      en: 'MORES COLLAGEN – For radiant, supple skin, with 10,000 mg of marine collagen.',
+      ar: 'MORES COLLAGEN – 10,000 ملغ من الكولاجين مع فيتامين سي لبشرة أكثر نضارة ومرونة.',
+      en: 'MORES COLLAGEN – 10,000 mg of collagen with vitamin C for more radiant, supple skin.',
     },
     'ultimatch-roll-on-deodorant-for-women': {
       en: 'ULTIMATCH Roll-On Deodorant for Women – Antiperspirant & Underarm Care',
