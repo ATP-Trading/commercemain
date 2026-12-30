@@ -237,10 +237,11 @@ export async function createCartAndSetCookie() {
 export async function addToCartOptimistic(
   merchandiseId: string,
   quantity: number = 1,
-  _customerId?: string
+  _customerId?: string,
+  allowAnalytics = false
 ): Promise<{ success: boolean; error?: string; analyticsCartId?: string }> {
   try {
-    const cart = await addToCart([{ merchandiseId, quantity }])
+    const cart = await addToCart([{ merchandiseId, quantity }], allowAnalytics === true)
     updateTag(TAGS.cart)
 
     return { success: true, analyticsCartId: cart.id?.split('?')[0] }

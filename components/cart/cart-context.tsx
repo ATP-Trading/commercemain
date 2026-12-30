@@ -1,6 +1,6 @@
 "use client";
 import { cartAnalyticsItem } from '@/lib/analytics/cart-measurement';
-import { trackShopifyAddToCart } from '@/lib/analytics/shopify-visits';
+import { trackShopifyAddToCart, shopifyCheckoutConsent } from '@/lib/analytics/shopify-visits';
 
 import { assertStockQuantity } from "@/lib/shopify/inventory-limit";
 import { trackProduct } from "@/lib/analytics/ga4";
@@ -414,7 +414,7 @@ export function useCart() {
     try {
       console.log("🔄 Cart context: Calling server action");
       const { addToCartOptimistic } = await import("./actions");
-      const result = await addToCartOptimistic(variant.id, quantity, customerId);
+      const result = await addToCartOptimistic(variant.id, quantity, customerId, shopifyCheckoutConsent().analytics === true);
 
       if (!result.success) {
         console.error("❌ Server action failed:", result.error);
