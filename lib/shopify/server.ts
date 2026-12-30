@@ -242,11 +242,21 @@ async function validateStock(lines: (PurchaseLine & { id?: string })[], existing
   }));
 }
 
-export async function createCart(lines: PurchaseLine[] = []): Promise<Cart> {
+async function cartVisitHeaders(allowed: boolean): Promise<Record<string,string>> {
+  if (allowed !== true) return {};
+  const incoming = await requestHeaders();
+  const selected = selectShopifyCookies(incoming.get('cookie') || '')
+    .split('; ').filter(c => c.startsWith('_shopify_analytics=') || c.startsWith('_shopify_essential=')).join('; ');
+  if (!selected) return {};
+  return {Cookie: selected, 'User-Agent': incoming.get('user-agent') || '', Origin: 'https://www.atpgroupservices.ae'};
+}
+
+export async function createCart(lines: PurchaseLine[] = [], allowAnalytics = false): Promise<Cart> {
   await validateStock(lines, undefined)
   const prepared = await preparePurchaseLines(lines)
   const res = await shopifyFetch<ShopifyCreateCartOperation>({
     query: createCartMutation,
+    headers: await cartVisitHeaders(allowAnalytics),
     variables: { input: { lines: prepared }, language: (await getLocale()) === "ar" ? "AR" : "EN" }
   } as any)
   const result = res.body.data.cartCreate
@@ -258,14 +268,15 @@ export async function createCart(lines: PurchaseLine[] = []): Promise<Cart> {
   return cart
 }
 
-export async function addToCart(lines: PurchaseLine[]): Promise<Cart> {
+export async function addToCart(lines: PurchaseLine[], allowAnalytics = false): Promise<Cart> {
   const cartId = (await cookies()).get('cartId')?.value
-  if (!cartId) return createCart(lines)
+  if (!cartId) return createCart(lines, allowAnalytics)
   const existing = await getCart()
   await validateStock(lines, existing)
   const prepared = await preparePurchaseLines(lines)
   const res = await shopifyFetch<ShopifyAddToCartOperation>({
     query: addToCartMutation,
+    headers: await cartVisitHeaders(allowAnalytics),
     variables: { cartId, language: (await getLocale()) === "ar" ? "AR" : "EN", lines: prepared }
   })
   const result = res.body.data.cartLinesAdd
@@ -395,11 +406,7 @@ export async function getCart(timeoutMs = 15000): Promise<Cart | undefined> {
 // Shopify encodes this explicit choice into checkoutUrl. Its own consented
 // analytics cookies connect the storefront session to the checkout request.
 export async function getConsentedCheckoutUrl(cartId: string, consent: CheckoutConsent): Promise<string> {
-  const headers: Record<string, string> = {};
-  if (consent.analytics === true) {
-    const selected = selectShopifyCookies((await requestHeaders()).get('cookie') || '');
-    if (selected) headers.Cookie = selected;
-  }
+  const headers = await cartVisitHeaders(consent.analytics === true);
   const result = await shopifyFetch<{
     data: { cart: { checkoutUrl: string } | null };
     variables: { cartId: string; consent: CheckoutConsent };

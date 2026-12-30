@@ -17,7 +17,16 @@ export function readShopifyTrackingHeader(header: string | null): TrackingValues
 function diagnostic(stage: string) {
   // Explicit developer opt-in; never log tokens, cookies, cart IDs, or customer data.
   if (new URL(location.href).searchParams.get('atp_tracking_check') === '1')
-    console.info('[ATP Shopify] ' + stage);
+    {
+      console.info('[ATP Shopify] ' + stage);
+      let output = document.getElementById('atp-check-status');
+      if (!output) {
+        output = document.createElement('output');
+        output.id = 'atp-check-status';
+        document.body.appendChild(output);
+      }
+      output.append(stage + ' | ');
+    }
 }
 let storageBlocked = false;
 let sequence = 0;
@@ -80,7 +89,13 @@ export function shopifyPageUrl() {
   if (typeof window === 'undefined' || !shopifyVisitsAllowed()) return '';
   // Never send account details, search inputs, payment tokens, or private page titles.
   if (!/^\/(en|ar)(\/|$)/.test(location.pathname) || /\/(account|auth|checkout|checkouts|login|signup|search|api)(\/|$)/i.test(location.pathname)) return '';
-  return safePageUrl(location.href);
+  const clean = new URL(safePageUrl(location.href, {campaign: true}));
+  for (const key of Array.from(clean.searchParams.keys())) {
+    const value = clean.searchParams.get(key) || '';
+    if (!['utm_source','utm_medium','utm_campaign','utm_content'].includes(key)
+      || !/^[a-zA-Z0-9_-]{1,100}$/.test(value)) clean.searchParams.delete(key);
+  }
+  return clean.href;
 }
 type Privacy = {cachedConsent?: string; backendConsentEnabled?: boolean; analyticsProcessingAllowed?: () => boolean; getRegion?: () => string};
 let privacyScript: Promise<boolean> | undefined;
@@ -186,5 +201,5 @@ export async function trackShopifyAddToCart(input: {
         brand: '', price: String(input.price), quantity: input.quantity}],
     }});
     diagnostic('ADD_TO_CART sent');
-  } catch { /* A tracking outage cannot undo a successful cart mutation. */ }
+  } catch { diagnostic('ADD_TO_CART unavailable'); }
 }

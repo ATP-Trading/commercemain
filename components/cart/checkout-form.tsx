@@ -5,7 +5,7 @@ import { getCheckoutUrl } from './actions';
 import { useCart } from './cart-context';
 import { cartMeasurement } from '@/lib/analytics/cart-measurement';
 import { trackCheckoutClick } from '@/lib/analytics/ga4';
-import { shopifyCheckoutConsent } from '@/lib/analytics/shopify-visits';
+import { shopifyCheckoutConsent, trackShopifyPageView } from '@/lib/analytics/shopify-visits';
 
 export function CheckoutForm({ children, className }: { children: ReactNode; className?: string }) {
   const { cart } = useCart();
@@ -15,6 +15,7 @@ export function CheckoutForm({ children, className }: { children: ReactNode; cla
     setFailed(false);
     try {
       // Obtain a validated checkout for the current session before counting a click.
+      await Promise.race([trackShopifyPageView().catch(() => {}), new Promise(resolve => setTimeout(resolve, 900))]);
       const url = await getCheckoutUrl(shopifyCheckoutConsent());
       const data = cartMeasurement(cart);
       try { await trackCheckoutClick(data.items, data.currency, data.value); }
