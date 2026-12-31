@@ -114,7 +114,8 @@ describe('consent-aware storefront visits',()=>{
   await (await accept()).trackShopifyPageView();expect(mocked.send).toHaveBeenCalledTimes(1);
   const event=mocked.send.mock.calls[0]?.[0] as any;
   expect(event.eventName).toBe('PAGE_VIEW');expect(event.payload.shopId).toBe(SHOP);
-  expect(event.payload.url).toBe(ORIGIN+'/en/product/mores-collagen');
+  expect(event.payload.url).toBe(ORIGIN+'/en/product/mores-collagen?utm_source=google');
+  expect(event.payload.url).not.toContain('gclid'); expect(event.payload.url).not.toContain('email');
   expect(JSON.stringify(event)).not.toContain('private');expect(event.payload.marketingAllowed).toBe(false);
  });
  it('deduplicates concurrent effects, rerenders, and advertising-only changes',async()=>{
