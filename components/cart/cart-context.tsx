@@ -1,6 +1,6 @@
 "use client";
 import { cartAnalyticsItem } from '@/lib/analytics/cart-measurement';
-import { trackShopifyAddToCart, shopifyCheckoutConsent } from '@/lib/analytics/shopify-visits';
+import { trackShopifyAddToCart, prepareShopifyCartMeasurement } from '@/lib/analytics/shopify-visits';
 
 import { assertStockQuantity } from "@/lib/shopify/inventory-limit";
 import { trackProduct } from "@/lib/analytics/ga4";
@@ -362,7 +362,8 @@ export function useCart() {
             lineItem.id || "",
             newQuantity,
             customerId,
-            merchandiseId // Pass merchandiseId as fallback for finding the item
+            merchandiseId, // Pass merchandiseId as fallback for finding the item
+            updateType === 'plus' && await prepareShopifyCartMeasurement()
           );
           if (!result.success) {
             console.error(
@@ -373,10 +374,10 @@ export function useCart() {
           } else {
             console.log("✅ Update quantity server action succeeded");
             trackProduct(updateType === 'plus' ? 'add_to_cart' : 'remove_from_cart', cartAnalyticsItem(lineItem, 1), lineItem.cost.totalAmount.currencyCode);
-            if (updateType === 'plus' && optimisticCart?.id) void trackShopifyAddToCart({
-              cartId: optimisticCart.id.split('?')[0]!, productId: lineItem.merchandise.product.id,
+            if (updateType === 'plus' && result.analyticsCartId && result.addedQuantity) void trackShopifyAddToCart({
+              cartId: result.analyticsCartId, productId: lineItem.merchandise.product.id,
               variantId: merchandiseId, name: lineItem.merchandise.product.title,
-              price: Number(lineItem.cost.totalAmount.amount) / lineItem.quantity, quantity: 1,
+              price: Number(lineItem.cost.totalAmount.amount) / lineItem.quantity, quantity: result.addedQuantity,
             });
           }
         } else {
@@ -414,7 +415,7 @@ export function useCart() {
     try {
       console.log("🔄 Cart context: Calling server action");
       const { addToCartOptimistic } = await import("./actions");
-      const result = await addToCartOptimistic(variant.id, quantity, customerId, shopifyCheckoutConsent().analytics === true);
+      const result = await addToCartOptimistic(variant.id, quantity, customerId, await prepareShopifyCartMeasurement());
 
       if (!result.success) {
         console.error("❌ Server action failed:", result.error);

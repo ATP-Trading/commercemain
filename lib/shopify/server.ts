@@ -301,12 +301,14 @@ export async function removeFromCart(lineIds: string[]): Promise<Cart> {
 }
 
 export async function updateCart(
-  lines: { id: string; merchandiseId: string; quantity: number }[]
+  lines: { id: string; merchandiseId: string; quantity: number }[],
+  allowAnalytics = false
 ): Promise<Cart> {
   const cartId = (await cookies()).get('cartId')?.value!;
   await validateStock(lines.filter(line => line.quantity !== 0), await getCart(), true)
   const res = await shopifyFetch<ShopifyUpdateCartOperation>({
     query: editCartItemsMutation,
+    headers: await cartVisitHeaders(allowAnalytics),
     variables: {
       cartId,
       language: (await getLocale()) === "ar" ? "AR" : "EN",

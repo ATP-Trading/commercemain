@@ -92,6 +92,16 @@ describe('consent-aware storefront visits',()=>{
   await m.trackShopifyAddToCart({cartId:'gid://shopify/Cart/test',productId:'1',variantId:'2',name:'DNA HYA',price:120,quantity:1});
   expect(mocked.send).not.toHaveBeenCalled();expect(m.shopifyCheckoutConsent().analytics).toBe(false);
  });
+ it('prepares consented session cookies before cart mutation and does not duplicate page views',async()=>{
+  const m=await load();
+  expect(await m.prepareShopifyCartMeasurement()).toBe(true);
+  expect(await m.prepareShopifyCartMeasurement()).toBe(true);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  await m.trackShopifyAddToCart({cartId:'gid://shopify/Cart/test',productId:'1',variantId:'2',name:'DNA HYA',price:120,quantity:2});
+  expect(mocked.send.mock.calls.map((call:any)=>call[0].eventName)).toEqual(['PAGE_VIEW','ADD_TO_CART']);
+  m.setShopifyVisitConsent(false);
+  expect(await m.prepareShopifyCartMeasurement()).toBe(false);
+ });
  it('uses Shopify regional permission with advertising disabled and no banner choice',async()=>{
   const {measurementMode}=await import('@/lib/analytics/measurement-mode');
   expect(measurementMode()).toBe('off');
@@ -104,7 +114,8 @@ describe('consent-aware storefront visits',()=>{
   await (await accept()).trackShopifyPageView();expect(mocked.send).toHaveBeenCalledTimes(1);
   const event=mocked.send.mock.calls[0]?.[0] as any;
   expect(event.eventName).toBe('PAGE_VIEW');expect(event.payload.shopId).toBe(SHOP);
-  expect(event.payload.url).toBe(ORIGIN+'/en/product/mores-collagen');
+  expect(event.payload.url).toBe(ORIGIN+'/en/product/mores-collagen?utm_source=google');
+  expect(event.payload.url).not.toContain('gclid'); expect(event.payload.url).not.toContain('email');
   expect(JSON.stringify(event)).not.toContain('private');expect(event.payload.marketingAllowed).toBe(false);
  });
  it('deduplicates concurrent effects, rerenders, and advertising-only changes',async()=>{

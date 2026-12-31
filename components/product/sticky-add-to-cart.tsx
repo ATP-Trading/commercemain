@@ -23,9 +23,8 @@ interface StickyAddToCartProps {
 
 export function StickyAddToCart({ product, selectedVariant, triggerRef }: StickyAddToCartProps) {
     const [isVisible, setIsVisible] = useState(false);
-    const [isPending, setIsPending] = useState(false);
     const { addCartItem } = useCart();
-    const { quantity, inventory } = useQuantity();
+    const { quantity, inventory, pending: isPending, setPending: setIsPending, submitting } = useQuantity();
     const t = useTranslations("product");
     const { calculateServiceDiscount, hasStaffDiscount } = useMembershipDiscount();
     const isMembershipProduct = product.handle === "atp-membership" || product.tags.some(tag => tag.toLowerCase().includes("membership"));
@@ -52,19 +51,17 @@ export function StickyAddToCart({ product, selectedVariant, triggerRef }: Sticky
     }, [triggerRef]);
 
     const handleAddToCart = async () => {
-        if (quantity < 1 || !selectedVariant?.id) return;
+        if (quantity < 1 || !selectedVariant?.id || !selectedVariant.availableForSale || inventory.isLoading || inventory.error || submitting.current) return;
+        submitting.current = true;
 
         setIsVisible(false); // Hide sticky bar slightly before modal opens
         setIsPending(true);
         try {
-            // Add the item multiple times based on selected quantity
-            // matching standard AddToCart component behavior (as addCartItem context method adds 1)
-            for (let i = 0; i < quantity; i++) {
-                await addCartItem(selectedVariant, product);
-            }
+            await addCartItem(selectedVariant, product, undefined, quantity);
         } catch (e) {
             console.error(e)
         } finally {
+            submitting.current = false;
             setIsPending(false);
         }
     };
