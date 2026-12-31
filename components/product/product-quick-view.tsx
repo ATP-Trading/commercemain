@@ -8,7 +8,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X, Eye, ShoppingCart, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Price from "@/components/price";
-import { addToCartOptimistic } from "@/components/cart/actions";
+import { useCart } from "@/components/cart/cart-context";
 import type { Product } from "@/lib/shopify/types";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
@@ -22,6 +22,7 @@ interface ProductQuickViewProps {
 export function ProductQuickView({ product, children }: ProductQuickViewProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [isPending, setIsPending] = useState(false);
+    const { addCartItem } = useCart();
     const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
     const t = useTranslations("quickView");
     const params = useParams();
@@ -30,14 +31,14 @@ export function ProductQuickView({ product, children }: ProductQuickViewProps) {
     const selectedVariant = product.variants[selectedVariantIndex];
 
     const handleAddToCart = async () => {
-        if (!selectedVariant?.id) return;
+        if (!selectedVariant?.id || isPending) return;
 
         setIsPending(true);
         try {
-            const result = await addToCartOptimistic(selectedVariant.id, 1);
-            if (result.success) {
-                setIsOpen(false);
-            }
+            await addCartItem(selectedVariant, product, undefined, 1);
+            setIsOpen(false);
+        } catch (error) {
+            console.error("Quick view add to cart failed", error);
         } finally {
             setIsPending(false);
         }

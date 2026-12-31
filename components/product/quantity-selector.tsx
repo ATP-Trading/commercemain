@@ -25,9 +25,24 @@ interface QuantityContextType {
 const QuantityContext = createContext<QuantityContextType | undefined>(undefined)
 
 export function QuantityProvider({ children, product }: { children: ReactNode; product: Product }) {
-  const { selectedVariantId } = useSelectedVariant(product)
+  const { selectedVariantId, selectedVariant } = useSelectedVariant(product)
   const inventory = useInventoryQuantity(selectedVariantId)
-  const [quantity, setQuantity] = useState(0)
+  const { cart } = useCart()
+  const inCart = cart?.lines?.filter(line => line.merchandise.id === selectedVariant?.id).reduce((sum, line) => sum + line.quantity, 0) ?? 0
+  const remaining = remainingStock(inventory.stock ?? selectedVariant, inCart)
+  const [selection, setSelection] = useState({ variant: selectedVariant?.id, quantity: 1 })
+  const requested = selection.variant === selectedVariant?.id ? selection.quantity : 1
+  const quantity = remaining === 0 ? 0 : Math.max(1, Math.min(requested, remaining ?? requested))
+  // Store the clamped value once, for both selectors. Restore one when stock becomes available.
+  useEffect(() => {
+    setSelection(previous => {
+      const next = previous.variant === selectedVariant?.id ? Math.max(1, Math.min(previous.quantity, remaining ?? previous.quantity)) : 1
+      return previous.variant === selectedVariant?.id && previous.quantity === next ? previous : { variant: selectedVariant?.id, quantity: next }
+    })
+  }, [selectedVariant?.id, remaining])
+  const setQuantity = (value: number) => {
+    if (Number.isSafeInteger(value)) setSelection({ variant: selectedVariant?.id, quantity: Math.max(1, Math.min(value, remaining ?? value)) })
+  }
 
   const [pending, setPending] = useState(false)
   const submitting = useRef(false)
@@ -58,12 +73,11 @@ export function QuantitySelector({ product, className }: QuantitySelectorProps) 
 
   const { selectedVariant } = useSelectedVariant(product)
   const cartQuantity = cart?.lines?.filter(line => line.merchandise.id === selectedVariant?.id).reduce((sum, line) => sum + line.quantity, 0) ?? 0
-  const remaining = remainingStock(inventory.stock, cartQuantity)
+  const remaining = remainingStock(inventory.stock ?? selectedVariant, cartQuantity)
   const max = remaining
-  useEffect(() => { setQuantity(0) }, [selectedVariant?.id])
-  useEffect(() => { if (max !== undefined && quantity > max) setQuantity(max) }, [max, quantity, setQuantity])
+  const min = remaining === 0 ? 0 : 1
   const handleQuantityChange = (newQuantity: number) => {
-    if (Number.isSafeInteger(newQuantity) && newQuantity >= 0) setQuantity(Math.min(newQuantity, max ?? newQuantity))
+    if (Number.isSafeInteger(newQuantity) && remaining !== 0) setQuantity(Math.max(min, Math.min(newQuantity, max ?? newQuantity)))
   }
 
   const incrementQuantity = () => {
@@ -110,7 +124,7 @@ export function QuantitySelector({ product, className }: QuantitySelectorProps) 
               type="button"
               aria-label={ar ? "تقليل الكمية" : "Decrease quantity"}
               onClick={decrementQuantity}
-              disabled={quantity <= 0}
+              disabled={quantity <= min || inventory.isLoading || !!inventory.error}
               className="flex h-11 w-11 sm:h-14 sm:w-14 items-center justify-center bg-neutral-100 text-neutral-950 transition-colors hover:bg-atp-gold/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
             >
               <Minus className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.5} />
@@ -122,7 +136,7 @@ export function QuantitySelector({ product, className }: QuantitySelectorProps) 
             <input
               aria-label={t("quantity")}
               type="number"
-              min="0"
+              min={min}
               max={max}
               disabled={inventory.isLoading || !!inventory.error || remaining === 0}
               value={quantity}

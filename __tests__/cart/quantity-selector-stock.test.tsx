@@ -7,14 +7,36 @@ vi.mock('next-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key
 vi.mock('@/lib/hooks/use-inventory-quantity', () => ({ useInventoryQuantity: () => ({ stock: data.variant, isLoading: false, error: null }) }));
 import { QuantityProvider, QuantitySelector } from '@/components/product/quantity-selector';
 import type { Product } from '@/lib/shopify/types';
-afterEach(cleanup);
+afterEach(() => { cleanup(); data.variant.id = 'red'; data.lines[0]!.quantity = 3; });
 it('caps typed and clicked quantities at remaining variant stock, excluding other variants', () => {
  render(<QuantityProvider product={{ id: 'p' } as Product}><QuantitySelector product={{ id: 'p' } as Product} /></QuantityProvider>);
  const input = screen.getByRole('spinbutton');
+ expect(input).toHaveValue(1);
+ expect(screen.getByRole('button', { name: 'Decrease quantity' })).toBeDisabled();
  expect(input).toHaveAttribute('max', '2');
  fireEvent.change(input, { target: { value: '999' } });
  expect(input).toHaveValue(2);
  expect(screen.getByRole('button', { name: 'Increase quantity' })).toBeDisabled();
  fireEvent.click(screen.getByRole('button', { name: 'Decrease quantity' }));
  expect(input).toHaveValue(1);
+});
+
+it('shares a minimum of one, resets for another variant, and shows zero only when stock is exhausted', () => {
+ const p = { id: 'p' } as Product;
+ const view = () => <QuantityProvider product={p}><QuantitySelector product={p}/><QuantitySelector product={p}/></QuantityProvider>;
+ const { rerender } = render(view());
+ let inputs = screen.getAllByRole('spinbutton');
+ expect(inputs.map(input => (input as HTMLInputElement).value)).toEqual(['1','1']);
+ fireEvent.change(inputs[0]!, {target:{value:'2'}});
+ expect(inputs[1]).toHaveValue(2);
+ fireEvent.change(inputs[0]!, {target:{value:'0'}});
+ expect(inputs[1]).toHaveValue(1);
+ fireEvent.change(inputs[1]!, {target:{value:'2'}});
+ data.variant.id = 'green'; rerender(view());
+ expect(screen.getAllByRole('spinbutton')[0]).toHaveValue(1);
+ data.variant.id = 'red'; data.lines[0]!.quantity = 5; rerender(view());
+ expect(screen.getAllByRole('spinbutton')[0]).toHaveValue(0);
+ expect(screen.getAllByRole('spinbutton')[0]).toBeDisabled();
+ data.lines[0]!.quantity = 3; rerender(view());
+ expect(screen.getAllByRole('spinbutton')[0]).toHaveValue(1);
 });

@@ -175,6 +175,19 @@ export function trackShopifyPageView(): Promise<void> {
 }
 export function stopPendingShopifyPageView() { cancel(); }
 
+// Give the initial consented page session a short opportunity to establish its
+// Shopify cookies before the cart mutation. Never block checkout or override privacy.
+export async function prepareShopifyCartMeasurement(): Promise<boolean> {
+  if (!shopifyPageUrl()) return false;
+  if (sessionValues && shopifyCheckoutConsent().analytics === true) return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([trackShopifyPageView(), new Promise<void>(resolve => { timer = setTimeout(resolve, 350); })]);
+    return Boolean(sessionValues) && shopifyCheckoutConsent().analytics === true;
+  } catch { return false; }
+  finally { if (timer !== undefined) clearTimeout(timer); }
+}
+
 
 export async function trackShopifyAddToCart(input: {
   cartId: string; productId: string; variantId: string; name: string; price: number; quantity: number;

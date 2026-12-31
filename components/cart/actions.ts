@@ -271,8 +271,9 @@ export async function updateCartQuantityOptimistic(
   lineId: string,
   quantity: number,
   _customerId?: string,
-  merchandiseId?: string
-): Promise<{ success: boolean; error?: string }> {
+  merchandiseId?: string,
+  allowAnalytics = false
+): Promise<{ success: boolean; error?: string; analyticsCartId?: string; addedQuantity?: number }> {
   try {
     const cart = await getCart()
     if (!cart) {
@@ -303,22 +304,23 @@ export async function updateCartQuantityOptimistic(
       return { success: false, error: 'Invalid cart item data' }
     }
 
+    let analyticsCartId: string | undefined
+    const addedQuantity = Math.max(0, quantity - lineItem.quantity)
     if (quantity === 0) {
       await removeFromCart([actualLineId])
     } else {
-      await updateCart([
+      const updated = await updateCart([
         {
           id: actualLineId,
           merchandiseId: actualMerchandiseId,
           quantity,
         },
-      ])
+      ], allowAnalytics === true && addedQuantity > 0)
+      if (addedQuantity > 0) analyticsCartId = updated.id?.split('?')[0]
     }
 
     updateTag(TAGS.cart)
-    
-    
-    return { success: true }
+    return { success: true, ...(analyticsCartId ? { analyticsCartId, addedQuantity } : {}) }
   } catch (e) {
     updateTag(TAGS.cart)
     console.error('Error updating cart quantity:', e)

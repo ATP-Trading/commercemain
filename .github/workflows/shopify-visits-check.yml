@@ -1,7 +1,7 @@
 name: Shopify visitor measurement checks
 'on':
   push:
-    branches: [fix/shopify-visitor-analytics-20260923]
+    branches: [fix/shopify-visitor-analytics-20260923, fix/cart-default-quantity-tracking-20261231]
 permissions:
   contents: read
 jobs:
@@ -13,7 +13,7 @@ jobs:
       - name: Install locked dependencies without lifecycle scripts
         run: npx --yes pnpm@9.15.4 install --frozen-lockfile --ignore-scripts
       - name: Test consent, privacy, deduplication and provider failures
-        run: npx --yes pnpm@9.15.4 exec vitest run __tests__/analytics/ga4.test.ts __tests__/analytics/shopify-visits.test.ts
+        run: npx --yes pnpm@9.15.4 exec vitest run __tests__/analytics/ga4.test.ts __tests__/analytics/shopify-visits.test.ts __tests__/cart/quantity-selector-stock.test.tsx __tests__/cart/shopify-cart-measurement.test.ts
       - name: Type-check project including its existing ambient declarations
         run: npx --yes pnpm@9.15.4 exec tsc --noEmit --incremental false
       - name: Compile production bundle without store credentials
